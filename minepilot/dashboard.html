@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>MinePilot · 扫雷训练台</title>
+<style>
+:root{--base:#0b1014;--panel:#131b21;--line:#27343e;--dim:#98aab7;--text:#edf4f7;--a:#59dfba;--b:#87b7ff;--warn:#ffbf77;--bad:#ff8d84}
+*{box-sizing:border-box}
+body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:var(--base);color:var(--text);margin:0;font-variant-numeric:tabular-nums}
+header{background:#10171d;border-bottom:1px solid var(--line)}
+.wrap{width:min(1256px,94%);margin:auto}
+.row,header .wrap,.tools,.legend,.brand,.toggle,.metric,.controls{display:flex;align-items:center}
+.row,header .wrap,.metric{justify-content:space-between;gap:10px}
+header .wrap{height:67px}
+.brand{gap:10px;font-size:21px;font-weight:700;letter-spacing:-.4px}
+.brand span{font-size:14px;font-weight:500;color:var(--dim);border-left:1px solid #354551;margin-left:6px;padding-left:17px;letter-spacing:.04em}
+.tools,.legend,.controls{gap:10px}
+.controls{gap:7px}
+#signal{font-size:12px;display:flex;gap:8px;align-items:center;margin-right:12px;color:var(--dim)}
+#signal:before{content:"";width:7px;height:7px;border-radius:10px;background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 11%,transparent)}
+#signal.live,.mint{color:var(--a)}
+#signal.off{color:var(--warn)}
+button,select{font:inherit;font-size:13px;cursor:pointer;color:var(--text);background:#1b272f;border:1px solid #31414d;border-radius:7px;padding:6px 13px;white-space:nowrap}
+button:disabled{opacity:.48;cursor:default}
+button:hover:enabled,select:hover{background:#293942}
+#stop{color:#ffaaa4;background:#2a2022;border-color:#493036}
+#stop:hover:enabled{background:#482c31}
+button:focus-visible,select:focus-visible{outline:2px solid var(--a)}
+main{padding:20px 0 30px}
+.layout,.kpis,.charts{display:grid;gap:16px}
+.layout{grid-template-columns:minmax(0,2.03fr) minmax(315px,1fr)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;min-width:0;overflow:hidden}
+.panelhead{height:54px;padding:0 20px}
+h2,h3,p{margin:0}
+h2,h3{font-size:16px;font-weight:600}
+h3{font-size:14px}
+small,.label,.legend,footer,.meta{font-size:12px;color:var(--dim)}
+.badge{font-size:12px;padding:3px 9px;border-radius:6px;color:var(--a);background:#1b3935}
+.toggle{border:1px solid #2b3943;border-radius:7px;background:#0e161b;padding:2px}
+.toggle button{padding:3px 11px;line-height:1.5;font-size:12px;color:var(--dim);border:0;background:transparent;border-radius:5px}
+.toggle button[aria-pressed=true]{background:#2b3d49;color:var(--text)}
+#stage{height:clamp(325px,41vh,465px);padding:12px;margin:0 12px;display:grid;place-items:center;border:1px solid #212e36;border-radius:9px;background:radial-gradient(#253039 .7px,transparent .9px) center/15px 15px,#0a1115;position:relative;overflow:hidden}
+#grid{display:block}
+#waiting{position:absolute;padding:10px 18px;border-radius:8px;background:var(--panel);color:var(--dim)}
+#boardfoot{height:42px;padding:0 20px}
+.decision{display:flex;flex-direction:column}
+.decision .panelhead{border-bottom:1px solid var(--line)}
+.info{padding:16px 20px;display:flex;flex-direction:column;gap:11px;flex:1}
+.act{font-weight:600;font-size:22px;line-height:1.4;overflow-wrap:anywhere}
+#coord{color:var(--a);font-size:14px;flex-shrink:0}
+#reason{font-size:13px;color:#bccdd7;overflow-wrap:anywhere;line-height:1.65;min-height:44px}
+.riskline{margin-top:auto}
+.bar{height:6px;border-radius:6px;background:#293842;overflow:hidden;margin-top:7px}
+#fill{background:var(--a);height:100%;transition:width .15s ease}
+.metrics{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin-top:4px}
+.metrics div{padding:12px 20px;border-bottom:1px solid var(--line)}
+.metrics div:nth-child(odd){border-right:1px solid var(--line)}
+.metrics div:nth-last-child(-n+2){border-bottom:0}
+strong{font-weight:600;font-size:18px;display:block}
+.metrics strong{margin-top:2px}
+.heading{margin:22px 0 12px}
+select{height:32px;max-width:62%;padding:2px 10px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.metric{padding:14px 18px;align-items:flex-end}
+.metric strong{font-size:26px;letter-spacing:-.6px}
+.metric small{text-align:right;margin-bottom:4px}
+.charts{margin:16px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.charts .panel{padding:14px 18px 11px}
+.dot{display:inline-block;width:12px;height:3px;background:var(--a);border-radius:3px;vertical-align:middle;margin-right:6px}
+.dot.blue{background:var(--b)}
+.dot.faint{background:#516574}
+.plot{position:relative;margin-top:8px}
+.plot canvas{display:block;width:100%;height:148px}
+.tip{position:absolute;font-size:12px;pointer-events:none;border-radius:6px;box-shadow:0 3px 12px #0003;background:#24333d;border:1px solid #445864;padding:5px 9px;top:0;white-space:pre}
+.recent{padding:14px 18px 7px}
+.tablewrap{overflow-x:auto}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:8px 10px;border-top:1px solid var(--line)}
+th{font-size:12px;color:var(--dim);font-weight:400;border:0}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+.lose{color:var(--bad)}
+footer{margin:15px 0}
+[hidden]{display:none!important}
+@media(max-width:970px){
+ .layout{grid-template-columns:minmax(0,1.55fr) minmax(273px,1fr)}
+ .metric{display:block;padding:12px 15px}
+ .metric strong{font-size:22px}
+ .legend{gap:7px;font-size:11px}
+ .charts .panel{padding:13px 12px}
+ .layout,.kpis,.charts{gap:10px}
+ .board .panelhead,.decision .panelhead{padding:0 13px}
+ .info,.metrics div{padding:12px 14px}
+ #stage{height:330px}
+}
+@media(max-width:730px){
+ .layout,.charts{grid-template-columns:1fr}
+ .brand span{display:none}
+ .brand{font-size:17px;gap:7px}
+ #signal{margin-right:4px;font-size:11px}
+ .tools{gap:5px}
+ .kpis{grid-template-columns:1fr 1fr}
+ #stage{height:clamp(220px,69vw,360px);margin:0 7px;padding:6px}
+ #boardfoot{padding:0 12px}
+ button{padding:5px 9px}
+ .metrics{grid-template-columns:repeat(3,1fr)}
+ .metrics div{padding:9px 12px}
+ .metrics div:nth-child(n){border:0;border-right:1px solid var(--line);border-top:1px solid var(--line)}
+ .metrics div:nth-child(-n+3){border-top:0}
+ .metrics strong{font-size:16px}
+ #reason{min-height:0}
+ header .wrap{height:58px}
+ main{padding-top:12px}
+ .legend{font-size:11px}
+ .badge{padding:3px 5px}
+ .board h2{font-size:15px}
+}
+@media(max-width:395px){.brand svg{display:none}.toggle button{padding:3px 7px}#signal{display:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="brand">
+   <svg width="29" height="29" viewBox="0 0 30 30" fill="none" aria-hidden="true"><g fill="#59dfba"><rect x="1" y="1" width="12" height="12" rx="3"/><rect x="1" y="17" width="12" height="12" rx="3"/><rect x="17" y="17" width="12" height="12" rx="3" opacity=".46"/><path d="M18 1v13h2V9l10-4-10-4z"/></g></svg>
+   MinePilot<span>扫雷训练台</span>
+  </div>
+  <div class="tools"><div id="signal" role="status">连接中</div><div class="controls"><button id="pause" disabled>暂停</button><button id="stop" disabled>停止</button></div></div>
+ </div>
+</header>
+<main class="wrap">
+ <section class="layout">
+  <div class="panel board">
+   <div class="row panelhead">
+    <div class="tools"><h2>实时棋盘</h2><span class="badge" id="mode">等待中</span><small id="episode"></small></div>
+    <div class="toggle"><button id="photo" aria-pressed="true">截图</button><button id="parsed" aria-pressed="false">识别</button></div>
+   </div>
+   <div id="stage"><canvas id="grid" aria-label="棋盘，橙框表示当前动作"></canvas><span id="waiting">等待首帧观测</span></div>
+   <div class="row meta" id="boardfoot"><span id="size">—</span><span id="mines">—</span><span id="covered">—</span></div>
+  </div>
+  <div class="panel decision">
+   <div class="row panelhead"><h2>决策详情</h2><small id="status"></small></div>
+   <div class="info">
+    <div class="row"><div class="act" id="action">等待动作</div><span id="coord"></span></div>
+    <p id="reason"></p>
+    <div class="riskline">
+     <div class="row"><span class="label">估计触雷概率</span><span id="risk">—</span></div>
+     <div class="bar"><div id="fill" style="width:0"></div></div>
+    </div>
+   </div>
+   <div class="metrics">
+    <div><small>本局步数</small><strong id="step">—</strong></div>
+    <div><small>本局用时</small><strong id="elapsed">—</strong></div>
+    <div><small>本局奖励</small><strong id="reward" class="mint">—</strong></div>
+    <div><small>决策耗时</small><strong id="latency">—</strong></div>
+    <div><small>参数更新次数</small><strong id="updates">—</strong></div>
+    <div><small>最近训练损失</small><strong id="loss">—</strong></div>
+   </div>
+  </div>
+ </section>
+ <section>
+  <div class="row heading"><h2>表现追踪</h2><select id="group" aria-label="按模式和难度筛选统计"><option>跟随当前模式</option></select></div>
+  <div class="kpis">
+   <div class="panel metric"><div><span class="label">已完成</span><strong id="games">0</strong></div><small id="wins">胜场 0</small></div>
+   <div class="panel metric"><div><span class="label">累计胜率</span><strong id="rate" class="mint">—</strong></div><small id="recentRate">近 20 局 —</small></div>
+   <div class="panel metric"><div><span class="label">平均奖励</span><strong id="meanReward">—</strong></div><small id="recentReward">近 20 局 —</small></div>
+   <div class="panel metric"><div><span class="label">平均通关时间</span><strong id="meanTime">—</strong></div><small>仅统计胜局</small></div>
+  </div>
+  <div class="charts">
+   <div class="panel"><div class="row"><h3>奖励曲线</h3><div class="legend"><span><i class="dot faint"></i>单局</span><span><i class="dot blue"></i>20 局移动平均</span></div></div><div class="plot"><canvas id="rewardPlot"></canvas><span hidden class="tip"></span></div></div>
+   <div class="panel"><div class="row"><h3>胜率曲线</h3><div class="legend"><span><i class="dot"></i>20 局移动胜率</span></div></div><div class="plot"><canvas id="ratePlot"></canvas><span hidden class="tip"></span></div></div>
+  </div>
+  <div class="panel recent">
+   <div class="row"><h3>最近对局</h3><small id="recentLabel"></small></div>
+   <div class="tablewrap"><table><thead><tr><th>局次</th><th>难度</th><th>结果</th><th>步数</th><th>用时</th><th>奖励</th><th>更新次数</th><th>损失</th></tr></thead><tbody id="recent"></tbody></table></div>
+  </div>
+ </section>
+ <footer class="row"><span>橙框标出动作位置。曲线保留最近 160 局，不足 20 局时用已有对局计算。</span><span id="age"></span></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), put=(id,s)=>{$(id).textContent=s};
+const num=(x,d=0,s='')=>Number.isFinite(x)?x.toFixed(d)+s:'—', pct=x=>Number.isFinite(x)?num(x*100,1,'%'):'—', count=x=>Number.isFinite(x)?x.toLocaleString('zh-CN'):'—';
+const modeName=v=>({train:'模拟训练',eval:'策略评估',play:'真机推理',learn:'真机训练'})[v]||v||'等待中';
+const statusName=v=>({playing:'对局中',running:'运行中',training:'训练中',paused:'已暂停',stopped:'已停止',finished:'已完成',done:'已完成',lost:'失败',won:'通关',win:'通关',loss:'失败',ready:'就绪'})[v]||v||'';
+const actionName=v=>({flag:'插旗',reveal:'翻开',open:'翻开',chord:'快速展开',reset:'重启',guess:'尝试翻开',click:'点击'})[v]||v||'等待动作';
+let state=null, preferPhoto=true, selected='', pending=false, frame=null, frameKey='', frameLoading=false, busy=false, previousSeries='';
+function refresh(s){
+ state=s;
+ const l=s.latest, ended=/^(stopped|done|finished|已结束|已停止|已完成)$/.test(l.status);
+ const fresh=s.age!==null&&s.age<12&&!ended;
+ put('signal',s.stop?'停止已请求':s.paused?'暂停已请求':fresh?'实时更新':s.age!==null?'最近记录':'等待观测');
+ $('signal').className=fresh&&!s.stop&&!s.paused?'live':'';
+ put('pause',s.paused?'继续':'暂停');
+ $('stop').disabled=$('pause').disabled=s.stop||pending||(!fresh&&!s.paused);
+ put('mode',modeName(l.mode));put('episode',Number.isFinite(l.episode)?'第 '+count(l.episode)+' 局':'');
+ put('status',statusName(l.status));put('action',actionName(l.action));put('reason',l.reason||'');
+ put('coord',target(l)?'第 '+(l.row+1)+' 行 · 第 '+(l.col+1)+' 列':'');
+ put('step',count(l.step));put('elapsed',num(l.elapsed,1,' s'));put('reward',num(l.reward,3));put('latency',num(l.latency_ms,1,' ms'));put('updates',count(l.updates));
+ put('risk',pct(l.risk));$('fill').style.width=(100*Math.min(1,Math.max(0,l.risk||0)))+'%';
+ $('fill').style.background=l.risk>.3?'var(--bad)':l.risk>.08?'var(--warn)':'var(--a)';
+ put('age',s.age===null?'':num(s.age,0,' 秒前更新'));
+ const b=l.board;
+ if(b?.length&&b[0].length){
+   const flat=b.flat();put('size',b[0].length+' 列 × '+b.length+' 行');put('mines','雷数 '+count(l.mines)+' · 旗帜 '+flat.filter(t=>t===-2).length);put('covered','未翻开 '+flat.filter(t=>t===-1).length);
+ }else ['size','mines','covered'].forEach(k=>put(k,'—'));
+ if(!s.frame){frame=null;frameKey=''}
+ chooseView();loadFrame();
+ const list=JSON.stringify([s.choices,l.mode]);
+ if($('group').dataset.list!==list){
+   const choices=[new Option('跟随当前模式 · '+modeName(l.mode),'')];
+   for(const [m,level] of s.choices)choices.push(new Option(modeName(m)+' · '+(level||'全部难度'),JSON.stringify([m,level])));
+   $('group').replaceChildren(...choices);$('group').value=selected;$('group').dataset.list=list;
+ }
+ const stamp=JSON.stringify([s.selected,s.stats.games,s.stats.tail.at(-1),s.skipped]);
+ if(stamp!==previousSeries){previousSeries=stamp;historyView(s)}
+}
+function target(l){return Number.isInteger(l.row)&&Number.isInteger(l.col)&&l.row>=0&&l.col>=0&&l.row<l.board?.length&&l.col<l.board[l.row].length}
+function chooseView(){
+ const canShow=!!state?.frame;
+ $('photo').disabled=!canShow;
+ $('photo').setAttribute('aria-pressed',preferPhoto&&canShow);
+ $('parsed').setAttribute('aria-pressed',!preferPhoto||!canShow);
+ drawBoard();
+}
+function loadFrame(){
+ if(!preferPhoto||!state?.frame||frameKey===state.frame||frameLoading)return;
+ frameLoading=true;
+ const key=state.frame,img=new Image(), latest=state.latest;
+ img.onload=()=>{frameLoading=false;frame={img,latest};frameKey=key;drawBoard()};
+ img.onerror=()=>{frameLoading=false;frame=null;frameKey='';drawBoard()};
+ img.src='/frame.jpg?t='+encodeURIComponent(key);
+}
+$('photo').onclick=()=>{preferPhoto=true;chooseView();loadFrame()};
+$('parsed').onclick=()=>{preferPhoto=false;chooseView()};
+function surface(c,w,h){
+ const d=Math.min(window.devicePixelRatio||1,2);
+ if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+ const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return g;
+}
+function drawBoard(){
+ const stage=$('stage'),canvas=$('grid'),photo=preferPhoto&&state?.frame&&frame;
+ const l=photo?frame.latest:state?.latest,b=l?.board,rows=b?.length,cols=b?.[0]?.length;
+ const ready=rows&&cols&&(!preferPhoto||!state?.frame||photo);
+ $('waiting').hidden=!!ready;canvas.hidden=!ready;
+ if(!ready)return;
+ const pad=2*parseFloat(getComputedStyle(stage).paddingTop), cell=Math.min((stage.clientWidth-pad)/cols,(stage.clientHeight-pad)/rows);
+ const w=cols*cell,h=rows*cell;canvas.style.width=w+'px';canvas.style.height=h+'px';
+ const g=surface(canvas,w,h);
+ if(photo){
+   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(frame.img,0,0,w,h);
+ }else{
+   g.textAlign='center';g.textBaseline='middle';g.font='bold '+cell*.65+'px -apple-system,sans-serif';
+   const colors=['','#83baff','#6ee6ae','#ff938b','#bea5ff','#f4ad7a','#75dae2','#f7eeee','#b3c0ca'];
+   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+     const v=b[r][c],x=c*cell,y=r*cell,gap=cell>.1?Math.min(1.6,cell*.055):0;
+     g.fillStyle=v===-3?'#bd4942':v===-2?'#4b3936':v===-1?'#344856':'#18252d';
+     g.fillRect(x+gap/2,y+gap/2,cell-gap,cell-gap);
+     if(v!==0&&v!==-1){g.fillStyle=v===-2?'#ffb48e':colors[v]||'#fff';g.fillText(v===-3?'✹':v===-2?'⚑':v,x+.5*cell,y+.535*cell)}
+   }
+ }
+ if(target(l)){
+   const x=l.col*cell,y=l.row*cell,t=Math.min(3,cell*.12);
+   g.strokeStyle='#602d05';g.lineWidth=t+1.7;g.strokeRect(x+t/2,y+t/2,cell-t,cell-t);
+   g.strokeStyle='#ffb442';g.lineWidth=t;g.strokeRect(x+t/2,y+t/2,cell-t,cell-t);
+ }
+}
+function historyView(s){
+ const a=s.stats,tail=a.tail,last=tail.at(-1),n='近 '+Math.min(a.games,20)+' 局 ';
+ put('games',count(a.games));put('wins','胜场 '+count(a.wins));put('rate',pct(a.games?a.wins/a.games:null));
+ put('recentRate',a.games?n+pct(last.rate):'待统计');put('meanReward',num(a.mean_reward,3));put('recentReward',a.games?n+num(last.avg,3):'待统计');put('meanTime',num(a.mean_seconds,2,' s'));
+ put('loss',num(tail.findLast(e=>e.loss!==null)?.loss,4));
+ put('recentLabel',modeName(s.selected[0])+' · '+(s.selected[1]||'全部难度')+(s.skipped?' · 已略过 '+s.skipped+' 条无效记录':''));
+ const rows=tail.slice(-6).reverse().map(e=>{
+   const tr=document.createElement('tr');
+   [count(e.episode),e.level||'—',e.win?'通关':'失败',count(e.steps),num(e.seconds,2,' s'),num(e.reward,3),count(e.updates),num(e.loss,4)].forEach((v,i)=>{
+     const td=tr.insertCell();td.textContent=v;if(i===2)td.className=e.win?'mint':'lose';
+   });return tr;
+ });
+ $('recent').replaceChildren(...rows);plot('rewardPlot',false);plot('ratePlot',true);
+}
+function plot(id,isRate){
+ const c=$(id),w=c.clientWidth,h=c.clientHeight,g=surface(c,w,h),data=state.stats.tail;
+ const tip=c.nextElementSibling;tip.hidden=true;
+ const left=49,right=w-10,top=11,bottom=h-25;
+ g.font='11px -apple-system,sans-serif';g.fillStyle='#8fa4b4';g.textAlign='center';
+ if(!data.length){g.fillText('首局结束后显示曲线',w/2,h/2);return}
+ const values=data.map(e=>e.reward);
+ let lo=isRate?0:Math.min(0,...values,...data.map(e=>e.avg)),hi=isRate?1:Math.max(0,...values,...data.map(e=>e.avg));
+ if(hi===lo){hi+=1;lo-=1}
+ const x=i=>left+i*(right-left)/Math.max(1,data.length-1),y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
+ g.textAlign='right';
+ for(let i=0;i<=4;i++){
+  const v=lo+(hi-lo)*i/4,j=y(v);
+  g.fillText(isRate?num(v*100,0,'%'):num(v,hi-lo>50?0:hi-lo>5?1:2),left-9,j+4);
+  g.strokeStyle='#27343e';g.beginPath();g.moveTo(left,j);g.lineTo(right,j);g.stroke();
+ }
+ const ticks=Math.min(data.length,w>400?6:4);
+ for(let j=0;j<ticks;j++){
+  const i=Math.round((data.length-1)*j/Math.max(1,ticks-1));
+  g.textAlign=j===0?'left':j===ticks-1?'right':'center';g.fillText('#'+data[i].episode,x(i),h-4);
+ }
+ function line(key,color,width){
+   g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.beginPath();
+   data.forEach((e,i)=>g.lineTo(x(i),y(e[key])));g.stroke();
+   g.fillStyle=color;g.beginPath();g.arc(x(data.length-1),y(data.at(-1)[key]),2.8,0,Math.PI*2);g.fill();
+ }
+ if(!isRate)line('reward','#516574',1.1);
+ line(isRate?'rate':'avg',isRate?'#59dfba':'#87b7ff',2);
+ c.onpointermove=e=>{
+   const i=Math.max(0,Math.min(data.length-1,Math.round((e.offsetX-left)/(right-left)*(data.length-1)))),row=data[i];
+   tip.textContent='第 '+row.episode+' 局\n'+(isRate?'移动胜率 '+pct(row.rate):'奖励 '+num(row.reward,3)+'\n移动平均 '+num(row.avg,3));
+   tip.hidden=false;tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x(i)+8))+'px';
+ };
+ c.onpointerleave=()=>tip.hidden=true;
+}
+async function poll(){
+ if(busy)return;
+ busy=true;
+ try{
+  const [mode,level]=selected?JSON.parse(selected):['',''];
+  const r=await fetch('/api/state?'+new URLSearchParams({mode,level}),{signal:AbortSignal.timeout(3000)});
+  if(!r.ok)throw Error();refresh(await r.json());
+ }catch(e){$('signal').className='off';put('signal','连接中断');$('pause').disabled=$('stop').disabled=true}
+ finally{busy=false}
+}
+async function command(op){
+ if(pending)return;
+ pending=true;$('pause').disabled=$('stop').disabled=true;
+ try{
+  const r=await fetch('/api/'+op,{method:'POST',signal:AbortSignal.timeout(3000)});
+  if(!r.ok)throw Error();
+ }catch(e){window.alert('控制请求失败，请检查本地连接。')}
+ finally{pending=false;poll()}
+}
+$('pause').onclick=()=>command(state?.paused?'resume':'pause');
+$('stop').onclick=()=>{if(window.confirm('请求停止当前运行？'))command('stop')};
+$('group').onchange=e=>{selected=e.target.value;poll()};
+window.onresize=()=>{drawBoard();if(state){plot('rewardPlot',false);plot('ratePlot',true)}};
+poll();setInterval(()=>{if(!document.hidden)poll()},300);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+</script>
+</body>
+</html>

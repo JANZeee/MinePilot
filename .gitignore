@@ -1,0 +1,19 @@
+.venv/
+.ruff_cache/
+__pycache__/
+*.pyc
+.DS_Store
+# The bundled experiments are tracked. New runs stay local.
+/runs/
+*.safetensors
+*.log
+*.part
+*.zip
+.env
+.env.*
+*.pem
+*.p12
+*.key
+.pytest_cache/
+.idea/
+.vscode/
